@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090812">
+  <title>LEGEND QR — تحويل الروابط إلى QR</title>
+  <meta name="description" content="حوّل أي رابط إلى رمز QR بسهولة وحمّله كصورة PNG مجاناً.">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --bg:#090812; --panel:#131020; --panel2:#1b1630; --purple:#9b5cff; --purple2:#6d35c9; --text:#f7f3ff; --muted:#aaa1bd; --line:#302546; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; font-family:Tahoma,Arial,sans-serif; color:var(--text); background:radial-gradient(ellipse at 50% -15%,#39205e 0%,#151023 38%,var(--bg) 75%); display:flex; justify-content:center; padding:28px 15px; }
+    .wrap { width:100%; max-width:720px; }
+    header { text-align:center; margin:15px 0 28px; }
+    .logo { width:62px;height:62px;border-radius:19px;margin:0 auto 13px;display:grid;place-items:center;background:linear-gradient(145deg,#b47aff,#6428bf);box-shadow:0 10px 35px #8c49ff55;font-size:29px;font-weight:bold; }
+    h1 { margin:0;font-size:clamp(27px,6vw,39px);letter-spacing:.4px }
+    h1 span { color:#bd91ff }
+    .subtitle { color:var(--muted);margin:10px 0 0;font-size:14px;line-height:1.8 }
+    .card { background:linear-gradient(160deg,#19142aee,#100d1bee);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,30px);box-shadow:0 18px 65px #0007; }
+    label { display:block;font-weight:bold;margin:0 0 11px;font-size:15px }
+    .inputrow { display:flex;gap:9px; }
+    input { min-width:0;flex:1;background:#0b0912;border:1px solid #403257;border-radius:12px;padding:15px 14px;color:white;font-size:15px;outline:none;direction:ltr;text-align:left; }
+    input:focus { border-color:var(--purple);box-shadow:0 0 0 3px #9b5cff22 }
+    button { border:0;border-radius:12px;padding:14px 19px;color:white;font-weight:bold;font-size:14px;cursor:pointer;transition:.18s; }
+    button:hover { transform:translateY(-1px);filter:brightness(1.12) }
+    .generate { background:linear-gradient(135deg,#a76aff,#7138ce);white-space:nowrap; }
+    .result { display:none;margin-top:24px;padding-top:23px;border-top:1px solid var(--line);text-align:center; }
+    .result.show { display:block; }
+    .qrbox { display:inline-flex;background:white;padding:14px;border-radius:16px;min-width:228px;min-height:228px;align-items:center;justify-content:center; }
+    #qrcode img, #qrcode canvas { display:block;max-width:100%;height:auto; }
+    .result h2 {font-size:19px;margin:0 0 15px}
+    .actions { display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px }
+    .download { background:#7d45d2 }.copy { background:#292238;border:1px solid #493761 }
+    .hint { color:var(--muted);font-size:12px;margin-top:14px;line-height:1.8 }
+    .error { color:#ff858f;font-size:13px;margin-top:10px;min-height:18px }
+    footer {text-align:center;color:#807791;font-size:12px;margin:22px 0 4px}
+    @media(max-width:520px){.inputrow{flex-direction:column}.generate{width:100%}.card{border-radius:18px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="logo">QR</div>
+      <h1>LEGEND <span>QR</span></h1>
+      <p class="subtitle">حوّل رابطك إلى رمز QR خلال ثوانٍ، واحتفظ به كصورة وشاركه أينما تريد.</p>
+    </header>
+
+    <section class="card">
+      <label for="urlInput">🔗 ضع الرابط هنا</label>
+      <div class="inputrow">
+        <input id="urlInput" type="url" placeholder="https://example.com" autocomplete="url">
+        <button class="generate" id="generateBtn">إنشاء QR Code</button>
+      </div>
+      <div class="error" id="error" role="alert"></div>
+
+      <div class="result" id="result">
+        <h2>رمز QR الخاص بك جاهز</h2>
+        <div class="qrbox"><div id="qrcode"></div></div>
+        <div class="actions">
+          <button class="download" id="downloadBtn">⬇ تحميل الصورة PNG</button>
+          <button class="copy" id="copyBtn">نسخ الرابط</button>
+        </div>
+        <p class="hint">امسح الرمز بكاميرا الهاتف لفتح الرابط مباشرة.</p>
+      </div>
+    </section>
+    <footer>LEGEND QR · أداة مجانية وسهلة الاستخدام</footer>
+  </main>
+
+  <script>
+    const input = document.getElementById('urlInput');
+    const errorBox = document.getElementById('error');
+    const result = document.getElementById('result');
+    const qrHolder = document.getElementById('qrcode');
+    let currentUrl = '';
+
+    function normalizeUrl(value) {
+      let v = value.trim();
+      if (!v) throw new Error('اكتب الرابط أولاً.');
+      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)) v = 'https://' + v;
+      const parsed = new URL(v);
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('يرجى إدخال رابط يبدأ بـ http أو https.');
+      if (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost') throw new Error('تأكد من صحة الرابط.');
+      return parsed.href;
+    }
+
+    function generate() {
+      errorBox.textContent = '';
+      let url;
+      try { url = normalizeUrl(input.value); }
+      catch (e) { errorBox.textContent = e.message; result.classList.remove('show'); return; }
+      if (typeof QRCode === 'undefined') {
+        errorBox.textContent = 'تعذر تحميل مكتبة إنشاء QR. تحقق من اتصال الإنترنت ثم حدّث الصفحة.';
+        return;
+      }
+      currentUrl = url;
+      qrHolder.innerHTML = '';
+      new QRCode(qrHolder, { text:url, width:220, height:220, colorDark:'#100b1c', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.H });
+      result.classList.add('show');
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', generate);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') generate(); });
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const canvas = qrHolder.querySelector('canvas');
+      const img = qrHolder.querySelector('img');
+      const source = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+      if (!source) return;
+      const a = document.createElement('a');
+      a.href = source; a.download = 'legend-qr.png';
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(currentUrl);
+        const b = document.getElementById('copyBtn');
+        b.textContent = '✓ تم النسخ';
+        setTimeout(() => b.textContent = 'نسخ الرابط', 1600);
+      } catch { errorBox.textContent = 'لم يتمكن المتصفح من نسخ الرابط تلقائياً.'; }
+    });
+  </script>
+</body>
+</html>
